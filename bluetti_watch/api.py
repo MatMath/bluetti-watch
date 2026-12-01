@@ -26,8 +26,9 @@ POWER = "SetCtrlPowerOn"
 ALLOWED_ON_CODES = frozenset({AC, DC, POWER})
 ON = "1"
 
-# msgCodes meaning the access token was rejected (from the official integration).
-TOKEN_REJECTED_CODES = frozenset({800, 805})
+# msgCodes meaning the access token was rejected (800/805 from the official
+# integration; 803 "invalid access token" observed from the gateway).
+TOKEN_REJECTED_CODES = frozenset({800, 803, 805})
 
 
 class ApiError(RuntimeError):
