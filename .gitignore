@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+*.log
+# Never commit tokens
+token.json
+.env
