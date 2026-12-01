@@ -63,6 +63,8 @@ def _normalize_token(raw: dict) -> dict:
     if "access_token" not in token and isinstance(raw.get("data"), dict):
         token = raw["data"]
     if "access_token" not in token:
+        if "error" in raw:
+            raise AuthError(f"BLUETTI refused the login: {raw['error']} ({raw.get('error_description', '')})")
         raise AuthError(f"Token endpoint returned no access_token: {raw}")
     token = dict(token)
     if "expires_in" in token and "expires_at" not in token:
@@ -135,7 +137,7 @@ def build_authorize_url(redirect_uri: str, state: str) -> str:
 def parse_callback(url_or_query: str, expected_state: str) -> str:
     """Pull the `code` out of a redirect URL (or bare query string)."""
     s = url_or_query.strip()
-    query = urllib.parse.urlparse(s).query if "://" in s else s.lstrip("?")
+    query = s.split("?", 1)[1] if "?" in s else s
     params = urllib.parse.parse_qs(query)
     if "error" in params:
         raise AuthError(f"BLUETTI login returned an error: {params}")
@@ -191,6 +193,7 @@ def interactive_login(store: TokenStore, redirect_uri: str, open_browser: bool =
 
     print("\n1) Log in to BLUETTI in your browser (same account as the phone app):\n")
     print(f"   {url}\n")
+    sys.stdout.flush()
     if open_browser:
         webbrowser.open(url)
     if local:
@@ -200,6 +203,7 @@ def interactive_login(store: TokenStore, redirect_uri: str, open_browser: bool =
     else:
         print("2) After logging in you'll land on another page. Copy the FULL URL from")
         print("   the address bar (it contains `code=`), paste it here and press Enter.\n")
+    sys.stdout.flush()
 
     try:
         while not done.is_set():

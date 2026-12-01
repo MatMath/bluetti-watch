@@ -14,6 +14,13 @@ class ParseCallbackTest(unittest.TestCase):
     def test_bare_query(self):
         self.assertEqual(auth.parse_callback("?code=xyz&state=s1", "s1"), "xyz")
 
+    def test_server_path(self):
+        self.assertEqual(auth.parse_callback("/callback?code=p1&state=s1", "s1"), "p1")
+
+    def test_ha_redirect_url_with_fragment_free_query(self):
+        url = "http://homeassistant.local:8123/auth/external/callback?code=c9&state=s1"
+        self.assertEqual(auth.parse_callback(url, "s1"), "c9")
+
     def test_state_mismatch(self):
         with self.assertRaises(auth.AuthError):
             auth.parse_callback("http://x/cb?code=a&state=WRONG", "s1")
