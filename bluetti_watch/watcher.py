@@ -160,6 +160,17 @@ class Watcher:
         try:
             self.client.turn_on(dev.sn, code)
             log.info("→ %s ON accepted by cloud (%s); waiting for device to confirm…", LABELS[code], reason)
+        except api.ApiError as e:
+            log.warning("→ %s ON not accepted (%s): %s", LABELS[code], reason, e)
+            if e.msg_code == 403:
+                # "Device does not belong to the current user": the HA binding
+                # didn't stick (seen while the device is offline). Bind again so
+                # the next attempt can succeed once the device is reachable.
+                try:
+                    self.client.bind_devices([dev.sn])
+                    log.info("   re-bound device to this login after 403")
+                except Exception as be:
+                    log.warning("   re-bind failed: %s", be)
         except Exception as e:
             log.warning("→ %s ON not accepted (%s): %s", LABELS[code], reason, e)
 

@@ -31,6 +31,20 @@ class FakeClient:
         return {}
 
 
+class ForbiddenClient(FakeClient):
+    def __init__(self, devices):
+        super().__init__(devices)
+        self.binds = 0
+
+    def turn_on(self, sn, code):
+        self.sent.append(code)
+        raise api.ApiError("not yours", 403)
+
+    def bind_devices(self, sns):
+        self.binds += 1
+        return {}
+
+
 class Clock:
     def __init__(self):
         self.t = 0.0
@@ -114,6 +128,13 @@ class WatcherTest(unittest.TestCase):
         self.assertTrue(w.tick())
         self.assertFalse(w.tick())
         self.assertEqual(self.client.sent, ["SetCtrlAc"])
+
+    def test_rebinds_after_403(self):
+        w = self.make([dev(ac="0", dc="0")])
+        w.client = self.client = ForbiddenClient([dev(ac="0", dc="0")])
+        self.assertFalse(w.tick())
+        self.assertEqual(self.client.sent, ["SetCtrlAc", "SetCtrlDc"])
+        self.assertEqual(self.client.binds, 2)
 
     def test_resend_periodically(self):
         w = self.make([dev(ac="1", dc="1")], resend_every_s=1800)
