@@ -88,9 +88,21 @@ def build_on_command(sn: str, fn_code: str) -> dict:
 
 
 class BluettiCloud:
-    def __init__(self, store: TokenStore | None = None, base_url: str = config.GATEWAY_BASE):
+    def __init__(self, store: TokenStore | None = None, base_url: str | None = None):
         self.store = store or TokenStore()
-        self.base_url = base_url.rstrip("/")
+        self._base_url = base_url.rstrip("/") if base_url else None
+
+    @property
+    def base_url(self) -> str:
+        """The account's regional data centre (token `host`), else the global gateway.
+
+        Accounts live in one region (e.g. gwde.bluettipower.com for Europe); the
+        global gateway answers msgCode 805 for tokens issued to another region.
+        """
+        if self._base_url:
+            return self._base_url
+        token = self.store.load() or {}
+        return (token.get("host") or config.GATEWAY_BASE).rstrip("/")
 
     # ------------------------------------------------------------------ #
     def _request(self, method: str, path: str, params=None, body=None, _retry=True) -> dict:
@@ -131,11 +143,16 @@ class BluettiCloud:
         return [Device.from_api(d) for d in payload.get("data") or []]
 
     def get_device(self, sn: str) -> Device | None:
+        """Live state. deviceStates returns no fields until the device is bound to
+        this client (bind_devices), so fall back to the device list's fields then."""
         payload = self._request("GET", "/ha/v1/deviceStates", params={"sns": sn})
-        for d in payload.get("data") or []:
-            if d.get("sn") == sn:
-                return Device.from_api(d)
-        return None
+        live = next((d for d in payload.get("data") or [] if d.get("sn") == sn), None)
+        if live and live.get("stateList"):
+            return Device.from_api(live)
+        listed = next((d for d in self.list_devices() if d.sn == sn), None)
+        if listed and live is not None:
+            listed.online = str(live.get("online")) == "1"
+        return listed
 
     def bind_devices(self, sns: list[str]) -> dict:
         """Authorize this OAuth client to see/control these devices (one-time)."""

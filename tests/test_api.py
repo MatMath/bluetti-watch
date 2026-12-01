@@ -87,6 +87,21 @@ class ClientTest(unittest.TestCase):
         self.assertIn("deviceStates?sns=AC200PL123", m.call_args[0][0].full_url)
         self.assertEqual(d.sn, "AC200PL123")
 
+    def test_uses_regional_host_from_token(self):
+        self.store.save({"access_token": "tok", "host": "https://gwde.bluettipower.com"})
+        with mock.patch("urllib.request.urlopen", return_value=FakeResp({"msgId": "1", "msgCode": 0, "data": []})) as m:
+            self.client.list_devices()
+        self.assertTrue(m.call_args[0][0].full_url.startswith("https://gwde.bluettipower.com/api/"))
+
+    def test_get_device_falls_back_to_list_when_unbound(self):
+        unbound = {"sn": "AC200PL123", "online": "0", "isBindByCurUser": "0", "stateList": []}
+        responses = [FakeResp({"msgId": "1", "msgCode": 0, "data": [unbound]}),
+                     FakeResp({"msgId": "2", "msgCode": 0, "data": [SAMPLE]})]
+        with mock.patch("urllib.request.urlopen", side_effect=responses):
+            d = self.client.get_device("AC200PL123")
+        self.assertFalse(d.online)  # live flag wins over the list's
+        self.assertEqual(d.soc, "93")
+
     def test_token_rejected_triggers_refresh_and_retry(self):
         responses = [FakeResp({"msgId": "1", "msgCode": 805}), FakeResp({"msgId": "2", "msgCode": 0, "data": []})]
         with mock.patch("urllib.request.urlopen", side_effect=responses), \

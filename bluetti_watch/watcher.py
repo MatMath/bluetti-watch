@@ -114,7 +114,9 @@ class Watcher:
 
         self._log_changes(dev)
 
-        soc = _to_int(dev.soc)
+        # Only trust SOC when the device is online; offline values are a stale
+        # snapshot (e.g. 0% from the moment it shut down).
+        soc = _to_int(dev.soc) if dev.online else None
         if soc is not None and soc < o.min_soc:
             log.info("SOC %s%% is below min %s%%; not switching outputs on yet.", soc, o.min_soc)
             return False

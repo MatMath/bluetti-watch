@@ -79,6 +79,11 @@ class WatcherTest(unittest.TestCase):
         self.assertFalse(w.tick())
         self.assertEqual(self.client.sent, [])
 
+    def test_stale_offline_soc_does_not_block(self):
+        w = self.make([dev(online="0", soc=0)], min_soc=20)
+        w.tick()
+        self.assertEqual(self.client.sent, ["SetCtrlAc", "SetCtrlDc"])
+
     def test_sends_even_when_cloud_says_offline(self):
         w = self.make([dev(online="0", ac="0", dc="0")])
         w.tick()
