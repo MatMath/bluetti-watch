@@ -136,6 +136,12 @@ class WatcherTest(unittest.TestCase):
         self.assertEqual(self.client.sent, ["SetCtrlAc", "SetCtrlDc"])
         self.assertEqual(self.client.binds, 2)
 
+    def test_offline_echo_is_not_confirmation(self):
+        w = self.make([dev(online="0", ac="1", dc="1"), dev(online="1", ac="1", dc="1")])
+        self.assertFalse(w.tick())
+        self.assertFalse(any("ON" in n for n in self.notes))
+        self.assertTrue(w.tick())
+
     def test_resend_periodically(self):
         w = self.make([dev(ac="1", dc="1")], resend_every_s=1800)
         w.tick()

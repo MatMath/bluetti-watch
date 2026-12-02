@@ -139,6 +139,11 @@ class Watcher:
                 self._send_on(dev, code, now, reason="reported OFF" if state is False else "state unknown")
 
         if not pending:
+            if not dev.online:
+                # While offline the cloud just echoes back the last command it
+                # accepted; that is not the device confirming anything.
+                log.info("Cloud shows outputs ON but the device is offline; not confirmed yet.")
+                return False
             if not s.all_on_announced:
                 s.all_on_announced = True
                 msg = f"{' + '.join(LABELS[t] for t in o.targets)} ON (battery {dev.soc}%)"
