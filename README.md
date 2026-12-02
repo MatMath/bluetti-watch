@@ -1,5 +1,10 @@
 # bluetti-watch
 
+## Problem: 
+Trying to turn the AC or DC on via the phone app and it never resolve. It always timeout and after 24h of trying randomly I could never get the app to respond. So a watcher to do the task for me was needed.
+
+## Solution:
+
 Turns a BLUETTI power station's **AC and DC outputs ON** through the BLUETTI
 cloud, and keeps retrying until the device answers. It's built for a remote
 AC200PL that shut down after its battery ran flat. Solar has charged it back
