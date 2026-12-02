@@ -30,6 +30,8 @@ ON = "1"
 # integration; 803 "invalid access token" observed from the gateway).
 TOKEN_REJECTED_CODES = frozenset({800, 803, 805})
 
+COMMAND_TIMEOUT_S = 120
+
 
 class ApiError(RuntimeError):
     def __init__(self, message: str, msg_code: int | None = None):
@@ -105,7 +107,7 @@ class BluettiCloud:
         return (token.get("host") or config.GATEWAY_BASE).rstrip("/")
 
     # ------------------------------------------------------------------ #
-    def _request(self, method: str, path: str, params=None, body=None, _retry=True) -> dict:
+    def _request(self, method: str, path: str, params=None, body=None, _retry=True, timeout: float = 30) -> dict:
         token = get_access_token(self.store)
         url = f"{self.base_url}{config.SMART_HOME_API}{path}"
         if params:
@@ -123,7 +125,7 @@ class BluettiCloud:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 payload = json.loads(resp.read())
         except urllib.error.HTTPError as e:
             raise ApiError(f"HTTP {e.code} from {path}: {e.read()[:300]!r}", e.code) from e
@@ -132,7 +134,7 @@ class BluettiCloud:
         if code in TOKEN_REJECTED_CODES and _retry:
             log.info("Access token rejected (msgCode %s); refreshing", code)
             get_access_token(self.store, force_refresh=True)
-            return self._request(method, path, params, body, _retry=False)
+            return self._request(method, path, params, body, _retry=False, timeout=timeout)
         if code != 0:
             raise ApiError(f"{path} returned msgCode={code}: {payload}", code)
         return payload
@@ -162,4 +164,6 @@ class BluettiCloud:
         """Send an ON command for one allowed output switch."""
         cmd = build_on_command(sn, fn_code)
         log.info("Sending ON command: %s", cmd)
-        return self._request("POST", "/ha/v1/fulfillment", body=cmd)
+        # The cloud holds this request open until the device acknowledges,
+        # which took >30s in practice even though the command succeeded.
+        return self._request("POST", "/ha/v1/fulfillment", body=cmd, timeout=COMMAND_TIMEOUT_S)
